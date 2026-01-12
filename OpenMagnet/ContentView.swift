@@ -1,59 +1,69 @@
-//
-//  ContentView.swift
-//  OpenMagnet
-//
-//  Created by chongsongsong on 2026/1/11.
-//
-
 import SwiftUI
-import SwiftData
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+  @StateObject private var accessibilityService = AccessibilityService()
 
-    var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
-                }
-                .onDelete(perform: deleteItems)
-            }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 200)
-            .toolbar {
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
-        } detail: {
-            Text("Select an item")
-        }
-    }
+  var body: some View {
+    VStack(spacing: 20) {
+      Image(systemName: accessibilityService.isTrusted ? "lock.open.fill" : "lock.fill")
+        .imageScale(.large)
+        .foregroundStyle(accessibilityService.isTrusted ? .green : .red)
+        .font(.system(size: 40))
 
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
+      Text("OpenMagnet")
+        .font(.title)
+        .bold()
 
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
+      if accessibilityService.isTrusted {
+        Text("Accessibility Permissions Granted")
+          .font(.headline)
+          .foregroundStyle(.secondary)
+      } else {
+        Text("Accessibility Permissions Needed")
+          .font(.headline)
+          .foregroundStyle(.secondary)
+
+        Text("OpenMagnet needs to control your windows to snap them.")
+          .multilineTextAlignment(.center)
+          .font(.caption)
+          .padding(.horizontal)
+
+        Button("Grant Permissions") {
+          accessibilityService.promptForPermissions()
         }
+        .buttonStyle(.borderedProminent)
+      }
+
+      Spacer()
+
+      if accessibilityService.isTrusted {
+        HStack {
+          Button(action: { WindowManager.shared.moveFocusedWindow(to: .leftHalf) }) {
+            Label("Left", systemImage: "arrow.left.to.line")
+          }
+
+          Button(action: { WindowManager.shared.moveFocusedWindow(to: .maximize) }) {
+            Label("Maximize", systemImage: "arrow.up.left.and.arrow.down.right")
+          }
+
+          Button(action: { WindowManager.shared.moveFocusedWindow(to: .rightHalf) }) {
+            Label("Right", systemImage: "arrow.right.to.line")
+          }
+        }
+        .padding()
+        Text("Clicking these will snap the ACTIVE window (this app).")
+          .font(.caption2)
+          .foregroundStyle(.secondary)
+      }
     }
+    .padding()
+    .frame(minWidth: 300, minHeight: 250)
+    .onAppear {
+      accessibilityService.checkPermissions()
+    }
+  }
 }
 
 #Preview {
-    ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
+  ContentView()
 }
